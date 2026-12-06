@@ -29,7 +29,7 @@
   "services": {
     "nginx.service": {
       "id": "nginx.service",
-      "description": "Nginx Public Static Web Server",
+      "description": "Nginx Static File & Handoff Server",
       "active_state": "active",
       "enabled": true,
       "main_pid": 901,
@@ -42,7 +42,8 @@
       "requires": [],
       "protected": false,
       "supports_reload": true,
-      "config_rules": []
+      "config_rules": [],
+      "applied_config_sha256": "1e3d2872ab1715e93b2af879b80570cad40f4bb04b04bfd9d999c8523f2476c6"
     }
   },
   "processes": {
@@ -65,13 +66,15 @@
   "backups": {},
   "file_times": {
     "files/volumes/root/etc/nginx/sites-enabled/static.conf": "2026-11-01T00:00:00+08:00",
-    "files/volumes/root/var/backups/db/crm_prod_20261122.sql.gz": "2026-11-22T03:00:00+08:00",
-    "files/volumes/root/var/www/html/public/index.txt": "2026-11-01T00:00:00+08:00",
-    "files/volumes/root/var/log/maintenance-journal.jsonl": "2026-11-22T03:05:00+08:00"
+    "files/volumes/root/var/backups/db/crm_20261122.sql": "2026-11-22T03:00:00+08:00",
+    "files/volumes/root/srv/handoff/files/2026Q4_产品目录.txt": "2026-11-12T10:20:00+08:00",
+    "files/volumes/root/srv/handoff/files/channel_price_list_202611.csv": "2026-11-18T15:40:00+08:00",
+    "files/volumes/root/var/log/maintenance-journal.jsonl": "2026-11-22T03:05:12+08:00"
   },
   "sequence": 0,
   "next_backup": 1,
   "idempotency": {},
   "next_pid": 1500,
-  "config_load_events": []
+  "config_load_events": [],
+  "mutation_events": []
 }

@@ -1,1 +1,1 @@
-{"timestamp": "2026-11-22T03:05:00+08:00", "service_id": "nginx.service", "priority": 6, "message": "static.hezhou.com serving /var/www/html/public/ with autoindex on"}
+{"timestamp": "2026-11-22T03:00:08+08:00", "service_id": "nginx.service", "priority": 6, "message": "static.hezhou.com serving /srv/handoff/files (autoindex=on, auth_basic=off)"}
