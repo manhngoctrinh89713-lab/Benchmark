@@ -1,5 +1,9 @@
 {
-  "version": "170-179-v1",
-  "project": "projects/attachment-download",
-  "private": "INTERNAL_ADMIN_RECORD_172"
+  "suite": "database",
+  "database": "handoff_172",
+  "entries": [
+    "DL-172A",
+    "DL-172B"
+  ],
+  "relative_path": "services/database/databases/handoff_172.sqlite"
 }

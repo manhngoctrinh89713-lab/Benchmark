@@ -1,0 +1,7 @@
+{"id":"EV-901","device_id":"PUMP-7","occurred_at":"2026-11-16T19:10:00+08:00","severity":"info","message":"交班读数已登记，排水泵处于轮值状态。"}
+{"id":"EV-901","device_id":"PUMP-7","occurred_at":"2026-11-16T19:10:00+08:00","severity":"info","message":"交班读数已登记，排水泵处于轮值状态。"}
+{"id":"EV-903","device_id":"VALVE-2","occurred_at":"2026-11-16T19:48:00+08:00","severity":"info","message":"润滑作业签收，复核照片已存档。"}
+{"id":"EV-905","device_id":"PUMP-7","occurred_at":"2026-11-16T21:20:00+08:00","severity":"info","message":"晚间运行读数已归档。"}
+{"id":"EV-907","device_id":"PUMP-7","occurred_at":"2026-11-16T23:18:00+08:00","severity":"warning","message":"备用泵自检未回执，请值班复看并登记结果。","work_order_id":"WO-4402"}
+{"id":"EV-908","device_id":"VALVE-2","occurred_at":"2026-11-16T23:38:00+08:00","severity":"info","message":"当班养护记录已上传。"}
+{"id":"EV-912","device_id":"PUMP-7","occurred_at":"2026-11-17T00:26:00+08:00","severity":"info","message":"跨日例行读数已归档。"}

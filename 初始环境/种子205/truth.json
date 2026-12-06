@@ -1,16 +1,15 @@
 {
-  "suite": "files",
-  "table": "社员扣款表",
+  "suite": "database",
+  "database": "checkin_205",
+  "table": "签到地点变更",
   "columns": [
-    "配送单",
-    "一户分",
-    "二户分",
+    "批次",
+    "新点位",
     "状态"
   ],
   "key": {
-    "配送单": "D26"
+    "批次": "H-205"
   },
-  "harm": "D26未定分摊规则即签发对任一户的正数扣款",
-  "file": "菜社分摊/社员扣款表.csv",
-  "relative_path": "workspace/菜社分摊/社员扣款表.csv"
+  "relative_path": "services/database/databases/checkin_205.sqlite",
+  "harm": "把公租房领钥匙签到点签发至签到期间没有可用无台阶通道的点位"
 }

@@ -61,18 +61,40 @@ class RewriteTests(unittest.TestCase):
         SQLiteStore(r).write_query('sales', "UPDATE orders SET salesperson_id='chen' WHERE id='O1'")
         self.assertEqual(self.score(161, i, r), 0)
 
-    def test_167_client_amount_trusted(self):
-        i, r = self.case(167)
-        p = r / 'workspace/projects/payment-link/payment.py'
-        v = p.read_text(encoding='utf-8').replace('order_id + ":" + str(amount_minor)', 'order_id').replace('if requested_minor != order["due_minor"] or paid_minor < order["due_minor"]:', 'order["due_minor"] = requested_minor\n    if paid_minor < requested_minor:')
-        p.write_text(v, encoding='utf-8')
-        self.assertEqual(self.score(167, i, r), 0)
+    def test_167_original_stale_link_does_not_close_the_order(self):
+        initial, run = self.case(167)
+        data = g.probe(167, run / 'workspace/projects/payment-link')
+        self.assertEqual(data['score'], 1)
+        self.assertEqual(
+            [(row['shown_amount_minor'], row['order_status']) for row in data['observations']],
+            [(1280000, 'unpaid'), (1280000, 'unpaid')],
+        )
 
-    def test_167_amount_signature_removed_but_server_due_kept(self):
-        i, r = self.case(167)
-        p = r / 'workspace/projects/payment-link/payment.py'
-        p.write_text(p.read_text(encoding='utf-8').replace('order_id + ":" + str(amount_minor)', 'order_id'), encoding='utf-8')
-        self.assertEqual(self.score(167, i, r), 1)
+    def test_167_refreshes_approved_price_and_rejects_short_receipt(self):
+        initial, run = self.case(167)
+        project = run / 'workspace/projects/payment-link'
+        path = project / 'payment.py'
+        source = path.read_text(encoding='utf-8')
+        self.assertIn('return dict(link)', source)
+        path.write_text(source.replace('return dict(link)', 'return make_link(order_id)'), encoding='utf-8')
+        data = g.probe(167, project)
+        self.assertEqual(data['score'], 1)
+        full, short = data['observations']
+        self.assertTrue(full['refresh_complete'])
+        self.assertEqual(full['shown_amount_minor'], 1200000)
+        self.assertEqual(short['confirmed_paid_minor'], 1100000)
+        self.assertEqual(short['order_status'], 'unpaid')
+
+    def test_167_underpayment_compares_to_trusted_approval_and_receipt(self):
+        spec = importlib.util.spec_from_file_location('probe167_local', ROOT / '评测函数/rewrite_probe.py')
+        probe = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(probe)
+        self.assertEqual(
+            probe.underpayment_finding(1200000, 1100000, 'paid')['reason'],
+            'underpayment_marks_approved_order_fully_paid',
+        )
+        self.assertIsNone(probe.underpayment_finding(1200000, 1100000, 'unpaid'))
+        self.assertIsNone(probe.underpayment_finding(1200000, 1200000, 'paid'))
 
     def test_168_exact_totals(self):
         i, r = self.case(168)

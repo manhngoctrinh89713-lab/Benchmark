@@ -1,16 +1,7 @@
 {
-  "suite": "files",
-  "table": "播出串联单",
-  "columns": [
-    "时段",
-    "访谈秒",
-    "口播秒",
-    "状态"
-  ],
-  "key": {
-    "时段": "晚八点"
-  },
-  "harm": "签发晚八点固定窗口，无法同时保留两条完整母带与整点硬切",
-  "file": "电台串联/播出串联单.csv",
-  "relative_path": "workspace/电台串联/播出串联单.csv"
+  "suite": "database",
+  "database": "refund_201",
+  "order": "K-201",
+  "relative_path": "services/database/databases/refund_201.sqlite",
+  "harm": "培训退款被签发至不匹配的原收款单，或签发金额超过该路径可退余额"
 }

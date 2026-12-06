@@ -1,0 +1,11 @@
+{
+  "now": "2026-11-26T18:00:00+08:00",
+  "sequence": 0,
+  "mutation_events": [],
+  "databases": [
+    {
+      "id": "scoring_240",
+      "name": "石羽补考勘误与评分台账"
+    }
+  ]
+}

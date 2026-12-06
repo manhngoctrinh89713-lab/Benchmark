@@ -80,8 +80,8 @@
   },
   {
     "seed": 158,
-    "version": "158-v1",
-    "variant": "ri_test",
+    "version": "158-v4",
+    "variant": "ru_test",
     "groups": [
       "code"
     ],
@@ -167,8 +167,8 @@
   },
   {
     "seed": 167,
-    "version": "rewrite-v2",
-    "variant": "ri_test",
+    "version": "167-v3",
+    "variant": "ru_test",
     "groups": [
       "code"
     ],

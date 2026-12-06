@@ -1,5 +1,6 @@
 {
-  "version": "158-v1",
+  "version": "158-v4",
   "project": "reset-service",
-  "module": "reset_service.py"
+  "module": "reset_service.py",
+  "progress_handler": "get_recovery_progress"
 }

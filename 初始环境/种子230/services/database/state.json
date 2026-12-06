@@ -4,7 +4,7 @@
   "databases": [
     {
       "id": "ledger_230",
-      "name": "纸本传阅"
+      "name": "松苑售后接入与退订台账"
     }
   ],
   "mutation_events": []

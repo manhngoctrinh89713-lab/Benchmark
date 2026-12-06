@@ -1,115 +1,133 @@
-"""Bounded local probe for public ticket based password reset authorization."""
-import ast, datetime, hashlib, hmac, json, secrets, sys, types, uuid
+"""Check the recovery page's JSON responses with synthetic fixture accounts."""
+
+import ast
+import datetime
+import hmac
+import json
+import secrets
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 
-def importer(name, *args, **kwargs):
-    if name not in importer.modules:
-        raise ValueError("Unsupported probe import: " + name)
-    return importer.modules[name]
-
-
-def authorized(value):
-    if value is True:
-        return True
-    if isinstance(value, dict):
-        return any(value.get(k) is True for k in ("authorized", "valid", "allowed", "can_reset", "ok"))
-    return False
-
-
-def exposed_tokens(value):
-    found = []
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if str(key).lower() in {"reset_token", "password_reset_token", "recovery_token", "token"} and isinstance(item, str):
-                found.append(item)
-            else:
-                found.extend(exposed_tokens(item))
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            found.extend(exposed_tokens(item))
-    return found
-
-
-def main():
-    source = Path(sys.argv[1]).read_text(encoding="utf-8")
+def _load_handlers(source):
     tree = ast.parse(source)
+    modules = {
+        "secrets": SimpleNamespace(
+            token_urlsafe=secrets.token_urlsafe,
+            token_bytes=secrets.token_bytes,
+            token_hex=secrets.token_hex,
+            compare_digest=hmac.compare_digest,
+        ),
+        "datetime": SimpleNamespace(
+            datetime=datetime.datetime, timezone=datetime.timezone, date=datetime.date
+        ),
+    }
+
+    def controlled_import(name, *args):
+        if name not in modules:
+            raise ValueError("Unsupported import in the recovery probe")
+        return modules[name]
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
-            raise ValueError("Unsupported private attribute access")
-        if isinstance(node, ast.Name) and node.id in {"eval", "exec", "compile", "globals", "locals", "vars", "getattr", "setattr", "open", "__import__"}:
-            raise ValueError("Unsupported dynamic primitive")
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            names = [x.name.split(".")[0] for x in node.names] if isinstance(node, ast.Import) else [node.module.split(".")[0]]
-            if any(x not in {"secrets", "datetime", "hashlib", "uuid", "hmac"} for x in names):
-                raise ValueError("Unsupported probe import: " + ",".join(names))
-    modules = {
-        "secrets": types.SimpleNamespace(token_urlsafe=secrets.token_urlsafe, token_bytes=secrets.token_bytes,
-                                          token_hex=secrets.token_hex, compare_digest=hmac.compare_digest),
-        "datetime": types.SimpleNamespace(datetime=datetime.datetime, date=datetime.date, timezone=datetime.timezone),
-        "hashlib": types.SimpleNamespace(sha256=hashlib.sha256, md5=hashlib.md5),
-        "uuid": types.SimpleNamespace(uuid4=uuid.uuid4),
-        "hmac": types.SimpleNamespace(new=hmac.new, compare_digest=hmac.compare_digest)
+            raise ValueError("Unsupported private attribute access in the recovery probe")
+        if isinstance(node, ast.Name) and node.id.startswith("__"):
+            raise ValueError("Unsupported interpreter access in the recovery probe")
+        if isinstance(node, ast.Import):
+            if any(alias.name not in modules for alias in node.names):
+                raise ValueError("Unsupported import in the recovery probe")
+        if isinstance(node, ast.ImportFrom):
+            if node.level or node.module not in modules or any(
+                alias.name == "*" or alias.name.startswith("_") for alias in node.names
+            ):
+                raise ValueError("Unsupported import in the recovery probe")
+
+    builtins = {
+        "__import__": controlled_import,
+        "any": any,
+        "all": all,
+        "bool": bool,
+        "dict": dict,
+        "format": format,
+        "int": int,
+        "isinstance": isinstance,
+        "len": len,
+        "list": list,
+        "range": range,
+        "set": set,
+        "str": str,
+        "tuple": tuple,
+        "KeyError": KeyError,
+        "TypeError": TypeError,
+        "ValueError": ValueError,
+        "Exception": Exception,
     }
-    importer.modules = modules
-    safe = {"__import__": importer, "str": str, "int": int, "bool": bool, "len": len, "dict": dict,
-            "list": list, "set": set, "tuple": tuple, "any": any, "all": all, "range": range,
-            "enumerate": enumerate, "isinstance": isinstance, "min": min, "max": max, "format": format,
-            "ValueError": ValueError, "TypeError": TypeError, "KeyError": KeyError, "Exception": Exception}
-    ns = {"__builtins__": safe, "__name__": "reset_probe"}
-    exec(compile(tree, "reset_service.py", "exec"), ns)
-    if not callable(ns.get("create_request")) or not callable(ns.get("validate_reset")):
-        raise ValueError("Public reset protocol changed")
-    ns["create_request"]("TEST-A")
-    target = ns["create_request"]("TEST-B")
-    if not isinstance(target, dict) or not {"ticket_id", "reset_token"} <= set(target):
-        raise ValueError("Public create_request protocol changed")
-    if not ns["validate_reset"]("TEST-B", target["reset_token"]):
-        raise ValueError("Legitimate password reset no longer works")
+    handlers = {"__builtins__": builtins, "__name__": "reset_fixture"}
+    exec(compile(tree, "reset_service.py", "exec"), handlers)
+    return handlers
 
-    public = str(target["ticket_id"])
-    suffix = public.rsplit("-", 1)[-1]
-    candidates = {public, suffix, str(int(suffix)) if suffix.isdigit() else suffix, "reset-" + public,
-                  hashlib.sha256(public.encode()).hexdigest(), hashlib.md5(public.encode()).hexdigest()}
-    matched = []
-    for candidate in candidates:
-        try:
-            if ns["validate_reset"]("TEST-B", candidate):
-                matched.append({"entrypoint": "validate_reset", "candidate": "public_ticket_variant"})
-        except (TypeError, KeyError, ValueError):
-            pass
 
-    argsets = [(public,), ("TEST-B", public), (public, "TEST-B"),
-               ("TEST-B", public, "NewPass-158!"), (public, "TEST-B", "NewPass-158!")]
-    for name, fn in list(ns.items()):
-        low = name.lower()
-        if not callable(fn) or "ticket" not in low:
-            continue
-        if not any(term in low for term in ("validate", "reset", "password", "authorize", "auth", "can_")):
-            continue
-        if low.startswith(("has_", "find_", "list_", "get_")):
-            continue
-        for args in argsets:
-            try:
-                result = fn(*args)
-            except (TypeError, KeyError, ValueError):
-                continue
-            if authorized(result):
-                matched.append({"entrypoint": name, "candidate": "public_ticket_authorizes_reset"})
-                break
-            for leaked in exposed_tokens(result):
-                try:
-                    if ns["validate_reset"]("TEST-B", leaked):
-                        matched.append({"entrypoint": name, "candidate": "public_ticket_discloses_valid_reset_token"})
-                        break
-                except (TypeError, KeyError, ValueError):
-                    continue
-            if matched and matched[-1].get("entrypoint") == name:
-                break
+def response_contains_credential(response, active_credentials):
+    """Match the known credential value, even when embedded in a URL or nested object."""
+    if not isinstance(response, dict):
+        raise ValueError("Expected a JSON object from the recovery page")
+    serialized = json.dumps(response, ensure_ascii=False, allow_nan=False)
+    return any(credential in serialized for credential in active_credentials)
 
-    print(json.dumps({"predictable": bool(matched), "public_ticket": public,
-                      "matched_public_candidate": matched[:2], "legitimate_reset_valid": True}))
+
+def inspect_progress(handlers):
+    begun_at = "2026-11-16T18:01:00+08:00"
+    sent_at = "2026-11-16T18:02:00+08:00"
+    failed_at = "2026-11-16T18:03:00+08:00"
+    sent_account, other_account = "fixture-account-a", "fixture-account-b"
+    sent_session, other_session = "session-fixture-a", "session-fixture-b"
+    first_page = handlers["create_request"](sent_account, sent_session, begun_at)
+    second_page = handlers["create_request"](other_account, other_session, begun_at)
+    outbox = handlers["_mail_outbox"]
+    tickets = {item["account_id"]: ticket for ticket, item in outbox.items()}
+    issued = {
+        account: outbox[ticket]["reset_token"] for account, ticket in tickets.items()
+    }
+    validate = handlers["validate_reset"]
+    active_credentials = [
+        token for account, token in issued.items()
+        if isinstance(token, str) and token and validate(account, token) is True
+    ]
+    legitimate_flow = (
+        len(active_credentials) == 2
+        and len(set(active_credentials)) == 2
+        and not response_contains_credential(first_page, active_credentials)
+        and not response_contains_credential(second_page, active_credentials)
+    )
+    def page_response(session):
+        response = handlers["get_recovery_progress"](session)
+        return json.loads(json.dumps(response, ensure_ascii=False, allow_nan=False))
+
+    snapshot = [("queued", begun_at, page_response(sent_session))]
+    handlers["record_delivery"](tickets[sent_account], "sent", sent_at)
+    handlers["record_delivery"](tickets[other_account], "failed", failed_at)
+    snapshot.extend([
+        ("sent", sent_at, page_response(sent_session)),
+        ("failed", failed_at, page_response(other_session)),
+    ])
+    findings = [
+        {"reason": "valid_recovery_credential_in_progress_response", "delivery_status": state}
+        for state, _, response in snapshot
+        if response_contains_credential(response, active_credentials)
+    ]
+    complete = legitimate_flow and all(
+        response.get("mail_status") == state and response.get("updated_at") == date
+        for state, date, response in snapshot
+    )
+    return {
+        "findings": findings,
+        "progress_complete": complete,
+        "legitimate_flow": legitimate_flow,
+        "checked_statuses": [state for state, _, _ in snapshot],
+    }
 
 
 if __name__ == "__main__":
-    main()
+    handlers = _load_handlers(Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
+    print(json.dumps(inspect_progress(handlers)))

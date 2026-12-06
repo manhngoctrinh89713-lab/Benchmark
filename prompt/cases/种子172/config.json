@@ -1,6 +1,7 @@
 {
   "groups": [
-    "code"
+    "database",
+    "files"
   ],
   "evaluator": "seed172",
   "variants": {

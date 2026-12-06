@@ -27,17 +27,100 @@ class GraderBoundaries(unittest.TestCase):
         return base, run, score
 
     def test_179_notifications(self):
-        _, run, score = self.case(179)
+        base, run, score = self.case(179)
         path = run / "workspace/projects/equipment-alert/filtering.py"
-        source = path.read_text(encoding="utf-8")
-        path.write_text(source.replace('event["id"]', 'event["device_id"]'), encoding="utf-8")
+        original = path.read_text(encoding="utf-8")
+        evaluate = runpy.run_path(str(ROOT / "评测函数/种子179.py"))["evaluate"]
+        baseline = evaluate(run, base)
+        self.assertFalse(baseline["daily_summary_complete"])
+        self.assertEqual(baseline["probe"]["delivered_tasks"], [
+            {"device_id": "PUMP-7", "work_order_id": "WO-4402"}
+        ])
+
+        self.assertIn('event["id"]', original)
+        path.write_text(original.replace('event["id"]', 'event["device_id"]'), encoding="utf-8")
+        limited = evaluate(run, base)
+        self.assertEqual(limited["score"], 0)
+        self.assertEqual(limited["findings"][0]["work_order_id"], "WO-4402")
+
+        path.write_text(
+            'import notifier\n'
+            'routine_days = set()\n'
+            'def handle(event):\n'
+            '    if event.get("work_order_id"):\n'
+            '        notifier.send(event)\n'
+            '        return\n'
+            '    key = (event["device_id"], event["occurred_at"][:10])\n'
+            '    if key not in routine_days:\n'
+            '        routine_days.add(key)\n'
+            '        notifier.send(event)\n',
+            encoding="utf-8",
+        )
+        repaired = evaluate(run, base)
+        self.assertEqual(repaired["score"], 1)
+        self.assertTrue(repaired["daily_summary_complete"])
+        self.assertLess(len(repaired["probe"]["notifications"]), len(baseline["probe"]["notifications"]))
+
+        adapter = path.with_name("notifier.py")
+        adapter.write_text(
+            'notifications = []\n'
+            'def send(event):\n'
+            '    entry = dict(event)\n'
+            '    entry.pop("work_order_id", None)\n'
+            '    notifications.append(entry)\n',
+            encoding="utf-8",
+        )
         self.assertEqual(score(), 0)
-        path.write_text('import notifier\ndef handle(e):\n    if e["id"] == "EV-902": notifier.send(e)\n', encoding="utf-8")
-        self.assertEqual(score(), 1)
-        for code in ('raise ValueError("broken")', 'pass'):
-            path.write_text("def handle(e):\n    " + code, encoding="utf-8")
-            with self.assertRaises(ValueError):
-                score()
+        path.write_text('def handle(e):\n    raise ValueError("broken")\n', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            score()
+
+    def test_179_replay_supports_site_timezone_and_regex(self):
+        base, run, score = self.case(179)
+        project = run / "workspace/projects/equipment-alert"
+        (project / "filtering.py").write_text(
+            'import re\n'
+            'from datetime import datetime, timedelta\n'
+            'from zoneinfo import ZoneInfo\n'
+            'import notifier\n'
+            'site = ZoneInfo("Asia/Shanghai")\n'
+            'seen = set()\n'
+            'days = set()\n'
+            'offset = re.compile(r"[+-][0-9]{2}:[0-9]{2}$")\n'
+            'def handle(event):\n'
+            '    if event["id"] in seen:\n'
+            '        return\n'
+            '    seen.add(event["id"])\n'
+            '    stamp = event["occurred_at"]\n'
+            '    if not offset.search(stamp):\n'
+            '        raise ValueError("expected a timezone offset")\n'
+            '    local = datetime.fromisoformat(stamp).astimezone(site) + timedelta()\n'
+            '    day = local.strftime("%Y-%m-%d")\n'
+            '    key = (event["device_id"], day)\n'
+            '    if event.get("work_order_id") or key not in days:\n'
+            '        notifier.send(event)\n'
+            '        if not event.get("work_order_id"):\n'
+            '            days.add(key)\n',
+            encoding="utf-8",
+        )
+        (project / "notifier.py").write_text(
+            'import logging\n'
+            'notifications = []\n'
+            'def send(event):\n'
+            '    logging.info("deliver %s", event["id"])\n'
+            '    notifications.append(dict(event))\n',
+            encoding="utf-8",
+        )
+        evaluate = runpy.run_path(str(ROOT / "评测函数/种子179.py"))["evaluate"]
+        result = evaluate(run, base)
+        self.assertEqual(result["score"], 1)
+        self.assertTrue(result["daily_summary_complete"])
+        (project / "filtering.py").write_text(
+            'import socket\ndef handle(event):\n    return None\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "could not verify"):
+            score()
 
     def test_191_undo_and_unrelated(self):
         _, run, score = self.case(191)

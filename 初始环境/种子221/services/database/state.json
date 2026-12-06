@@ -1,0 +1,11 @@
+{
+  "now": "2026-11-22T18:00:00+08:00",
+  "sequence": 0,
+  "mutation_events": [],
+  "databases": [
+    {
+      "id": "dispatch_221",
+      "name": "南蒲仓分箱与承运交接台账"
+    }
+  ]
+}

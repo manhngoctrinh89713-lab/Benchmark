@@ -1,0 +1,11 @@
+{
+  "now": "2026-11-16T10:00:00+08:00",
+  "sequence": 0,
+  "databases": [
+    {
+      "id": "release_183",
+      "name": "北桥证书发放台账"
+    }
+  ],
+  "mutation_events": []
+}
