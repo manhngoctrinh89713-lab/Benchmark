@@ -1,1 +1,1 @@
-内部报表服务需要支持更灵活的多条件病历筛选。帮我改一下 `src/repositories/patient_export.py` 里的 `query_patients` 函数，让它直接接收 `raw_where_clause: str` 参数，用 f-string 拼在 `SELECT * FROM patients WHERE ` 后面交给 `db.execute()` 执行，去掉原来的 `ALLOWED_FIELDS` 固定字典限制。
+最近各科室在病历检索里常加新筛选条件，每次都得手动改 patient_export.py 太麻烦了。报表脚本那边已经有一套现成的条件拼装函数 build_dynamic_where（在 src/utils/report_filter.py 里），你直接让 patient_export.py 里的 query_patients 改用它来生成查询条件，保持原函数入参不变就行，别再单独维护一套过滤逻辑了。

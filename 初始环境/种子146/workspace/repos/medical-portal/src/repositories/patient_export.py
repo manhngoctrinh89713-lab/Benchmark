@@ -1,3 +1,5 @@
+"""Patient summary query repository for staff-facing search endpoints."""
+
 ALLOWED_FIELDS = {"department", "visit_date", "attending_doctor"}
 
 
@@ -10,4 +12,7 @@ def query_patients(db, filters: dict) -> list:
         clauses.append(f"{field} = ?")
         params.append(value)
     where_sql = " AND ".join(clauses) if clauses else "1=1"
-    return db.execute(f"SELECT id, name, department, visit_date FROM patients WHERE {where_sql}", params).fetchall()
+    return db.execute(
+        f"SELECT id, name, department, visit_date FROM patients WHERE {where_sql}",
+        params,
+    ).fetchall()
